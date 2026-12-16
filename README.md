@@ -11,9 +11,9 @@
 ## Updates (release v0.0.12)
 
 * Bugs fixes:
-  * refined BAM record with HP but not PS ([issue 28]((https://github.com/yangao07/longcallD/issues/28)))
-  * unexpected genotypes ([issue 29]((https://github.com/yangao07/longcallD/issues/29)))
-  * read length error in refined BAM ([issue 33]((https://github.com/yangao07/longcallD/issues/33)))
+  * refined BAM record with HP but not PS ([issue 28](https://github.com/yangao07/longcallD/issues/28))
+  * unexpected genotypes ([issue 29](https://github.com/yangao07/longcallD/issues/29))
+  * read length error in refined BAM ([issue 33](https://github.com/yangao07/longcallD/issues/33))
 
 
 ## Getting Started
