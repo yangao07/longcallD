@@ -106,10 +106,23 @@ typedef struct read_var_profile_t {
 typedef struct aln_str_t {
     uint8_t *target_aln;
     uint8_t *query_aln;
-    int aln_len;
+    int aln_len, is_valid; // is_valid indicates if the alignment is valid
     // for partially aligned reads
     int target_beg, target_end, query_beg, query_end; // 0..aln_len-1, including '-'/5
 } aln_str_t;
+
+// set is_valid as 1 only if at least 1 base with both target and query aligned (not gaps)
+static inline int set_valid_aln_str(aln_str_t *aln_str) {
+    if (!aln_str) return 0;
+    aln_str->is_valid = 0;
+    for (int i = 0; i < aln_str->aln_len; ++i) {
+        if (aln_str->target_aln[i] != 5 && aln_str->query_aln[i] != 5) {
+            aln_str->is_valid = 1;
+            return 1;
+        }
+    }
+    return 0;
+}
 
 struct bam_chunk_t;
 struct var_t;

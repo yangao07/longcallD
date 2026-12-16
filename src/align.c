@@ -604,6 +604,7 @@ int wfa_collect_aln_str(const call_var_opt_t *opt, uint8_t *target, int tlen, ui
         for (int i = 0; i < aln_str->aln_len; ++i) fprintf(stderr, "%c", "ACGTN-"[aln_str->query_aln[i]]);
         fprintf(stderr, "\n");
     }
+    set_valid_aln_str(aln_str);
     return 0;
 }
 
@@ -1042,6 +1043,7 @@ int make_cons_read_aln_str(const call_var_opt_t *opt, uint8_t *cons_str, uint8_t
     cons_read_aln_str->target_beg = 0; cons_read_aln_str->target_end = aln_len - 1;
     cons_read_aln_str->query_beg = 0; cons_read_aln_str->query_end = aln_len - 1;
     wfa_trim_aln_str(full_cover, cons_read_aln_str);
+    set_valid_aln_str(cons_read_aln_str);
 
     if (LONGCALLD_VERBOSE >= 2) {
         fprintf(stderr, ">target %d-%d\n", cons_read_aln_str->target_beg, cons_read_aln_str->target_end);
@@ -1053,8 +1055,10 @@ int make_cons_read_aln_str(const call_var_opt_t *opt, uint8_t *cons_str, uint8_t
     return aln_len;
 }
 
+// use read-to-cons and ref-to-cons alignments to construct ref-to-read alignment
 int make_ref_read_aln_str(const call_var_opt_t *opt, aln_str_t *ref_cons_aln_str, aln_str_t *cons_read_aln_str, aln_str_t *ref_read_aln_str) {
     int aln_len = 0;
+    if (!ref_cons_aln_str->is_valid || !cons_read_aln_str->is_valid) return 0;
     int max_msa_len = ref_cons_aln_str->aln_len + cons_read_aln_str->aln_len;
     ref_read_aln_str->aln_len = 0;
     ref_read_aln_str->target_aln = (uint8_t*)malloc(max_msa_len * 2 * sizeof(uint8_t));
@@ -1116,6 +1120,7 @@ int make_ref_read_aln_str(const call_var_opt_t *opt, aln_str_t *ref_cons_aln_str
         aln_len++; j++;
     }
     ref_read_aln_str->aln_len = aln_len;
+    set_valid_aln_str(ref_read_aln_str);
     ref_read_aln_str->target_beg = ref_read_aln_str->target_end = ref_read_aln_str->query_beg = ref_read_aln_str->query_end = -1; // unset
     if (LONGCALLD_VERBOSE >= 3) { // print ref-read aln-str
         fprintf(stderr, "Ref-Cons AlnStr: len: %d\n", ref_cons_aln_str->aln_len);
@@ -1191,7 +1196,7 @@ int wfa_collect_noisy_aln_str_no_ps_hap(const call_var_opt_t *opt, int n_reads, 
             clu_read_ids[i][j] = read_id;
             // cons vs read
             // wfa_collect_aln_str(opt, cons_seqs[i], cons_lens[i], seqs[read_i], lens[read_i], fully_covers[read_i], LONGCALLD_WFA_NO_HEURISTIC, LONGCALLD_WFA_AFFINE_2P, LONGCALLD_CONS_READ_ALN_STR(clu_aln_str, n_full_reads));
-            make_cons_read_aln_str(opt, msa_seqs[i][clu_n_seqs[i]], msa_seqs[i][j], msa_seq_lens[i], fully_covers[i], LONGCALLD_CONS_READ_ALN_STR(clu_aln_str, n_full_reads));
+            make_cons_read_aln_str(opt, msa_seqs[i][clu_n_seqs[i]], msa_seqs[i][j], msa_seq_lens[i], fully_covers[read_i], LONGCALLD_CONS_READ_ALN_STR(clu_aln_str, n_full_reads));
             if (collect_ref_read_aln_str)
                 make_ref_read_aln_str(opt, LONGCALLD_REF_CONS_ALN_STR(clu_aln_str), LONGCALLD_CONS_READ_ALN_STR(clu_aln_str, n_full_reads), LONGCALLD_REF_READ_ALN_STR(clu_aln_str, n_full_reads));
             n_full_reads++;
@@ -1284,7 +1289,7 @@ hts_pos_t collect_phase_set_with_both_haps(int n_reads, int *read_haps, int *rea
 // 2. cons vs n_reads: n_reads
 // 3. ref vs n_reads: n_reads
 int wfa_collect_noisy_aln_str_with_ps_hap(const call_var_opt_t *opt, int sampling_reads, int n_reads, int *noisy_read_ids, int *lens, uint8_t **seqs, uint8_t *strands, uint8_t **quals, char **names,
-                                          int *haps, hts_pos_t *phase_sets, int *fully_covers, hts_pos_t ps, int min_hap_full_reads, int min_hap_all_reads, uint8_t *ref_seq, int ref_seq_len,
+                                          int *haps, hts_pos_t *phase_sets, int *fully_covers, hts_pos_t ps, uint8_t *ref_seq, int ref_seq_len,
                                           int *clu_n_seqs, int **clu_read_ids, aln_str_t **aln_strs, int collect_ref_read_aln_str) {
     // given specific phase_set, collect consensus sequences for each haplotype
     // optional: for long noisy regions, skip read with large edit distance to first read
@@ -1350,6 +1355,7 @@ int wfa_collect_noisy_aln_str_with_ps_hap(const call_var_opt_t *opt, int samplin
                 // cons vs read XXX make?
                 // heuristic = 1; affine_2p = 0; // 
                 // wfa_collect_aln_str(opt, cons_seqs[hap-1], cons_lens[hap-1], seqs[i], lens[i], fully_covers[i], LONGCALLD_WFA_NO_HEURISTIC, LONGCALLD_WFA_AFFINE_2P, LONGCALLD_CONS_READ_ALN_STR(clu_aln_str, n_ps_hap_reads));
+                if (LONGCALLD_VERBOSE >= 2) fprintf(stderr, "%s: make aln_str for read\n", names[i]);
                 make_cons_read_aln_str(opt, msa_seqs[hap-1][clu_n_seqs[hap-1]], msa_seqs[hap-1][n_ps_hap_reads], msa_seq_lens[hap-1], fully_covers[i], LONGCALLD_CONS_READ_ALN_STR(clu_aln_str, n_ps_hap_reads));
                 // ref vs read
                 if (collect_ref_read_aln_str)
@@ -1730,10 +1736,12 @@ void update_digars_from_msa1(char *tname, digar_t *digar, int msa_len, uint8_t *
         for (int i = 0; i < old_right_n_digars; ++i) new_digars = push_digar_alt_seq(new_digars, &new_n_digars, &new_m_digar, old_right_digars[i]);
     }
     if (double_check_digar(new_digars, new_n_digars)) {
-        // fprintf(stderr, "%s: Error: after updating digar from MSA, invalid digar!\n", tname);
-        // print_digar1(new_digars, new_n_digars, stderr);
-        // fprintf(stderr, "old digar:\n");
-        // print_digar1(digar->digars, digar->n_digar, stderr);
+        if (LONGCALLD_VERBOSE >= 3) {
+            fprintf(stderr, "%s: Error: after updating digar from MSA, invalid digar!\n", tname);
+            print_digar1(new_digars, new_n_digars, stderr);
+            fprintf(stderr, "old digar:\n");
+            print_digar1(digar->digars, digar->n_digar, stderr);
+        }
         free_digar1(new_digars, new_n_digars);
     } else {
         free_digar1(digar->digars, digar->n_digar);
@@ -1749,6 +1757,7 @@ void update_digars_from_aln_str(bam_chunk_t *chunk, hts_pos_t noisy_reg_beg, hts
         for (int read_i = 0; read_i < n_seqs; ++read_i) {
             int read_id = clu_read_ids[i][read_i]; int read_beg = read_reg_beg[read_id], read_end = read_reg_end[read_id];
             aln_str_t *ref_read_aln_str = LONGCALLD_REF_READ_ALN_STR(aln_str[i], read_i);
+            if (!ref_read_aln_str->is_valid) continue;
             update_digars_from_msa1(chunk->tname, chunk->digars+read_id, ref_read_aln_str->aln_len, ref_read_aln_str->target_aln, ref_read_aln_str->query_aln, read_id_to_full_covers[read_id], noisy_reg_beg, noisy_reg_end, read_beg, read_end);
             if (LONGCALLD_VERBOSE >= 2) fprintf(stderr, "%s digar->qlen: %d\n", bam_get_qname(chunk->reads[read_id]), digar2qlen(chunk->digars+read_id));
         }
@@ -1787,7 +1796,7 @@ int collect_noisy_reg_aln_strs(const call_var_opt_t *opt, bam_chunk_t *chunk, ht
     // XXX only use fully-covered reads, including cliping reads (after re-align to backbone read)
     // two cases to call consensus sequences
     if (ps_with_both_haps > 0) { // call consensus sequences for each haplotype
-        n_cons = wfa_collect_noisy_aln_str_with_ps_hap(opt, sampling_reads, n_noisy_reg_reads, noisy_read_ids, lens, seqs, strands, base_quals, names, haps, phase_sets, fully_covers, ps_with_both_haps, min_hap_full_read_count, min_hap_read_count,
+        n_cons = wfa_collect_noisy_aln_str_with_ps_hap(opt, sampling_reads, n_noisy_reg_reads, noisy_read_ids, lens, seqs, strands, base_quals, names, haps, phase_sets, fully_covers, ps_with_both_haps,
                                                        ref_seq, ref_seq_len, clu_n_seqs, clu_read_ids, aln_strs, collect_ref_read_aln_str);
         if (LONGCALLD_VERBOSE >= 1) fprintf(stderr, "Hap %s:%" PRIi64 "-%" PRIi64 " %" PRIi64 " %d reads (%d full) n_cons: %d\n", chunk->tname, noisy_reg_beg, noisy_reg_end, noisy_reg_end-noisy_reg_beg+1, n_noisy_reg_reads, n_full_reads, n_cons);
     // >= min_no_hap_full_read_count full reads in total
@@ -1798,6 +1807,14 @@ int collect_noisy_reg_aln_strs(const call_var_opt_t *opt, bam_chunk_t *chunk, ht
         if (LONGCALLD_VERBOSE >= 1) fprintf(stderr, "NoHap %s:%" PRIi64 "-%" PRIi64 " %" PRIi64 " %d reads (%d full) n_cons: %d\n", chunk->tname, noisy_reg_beg, noisy_reg_end, noisy_reg_end-noisy_reg_beg+1, n_noisy_reg_reads, n_full_reads, n_cons);
     } else {
         if (LONGCALLD_VERBOSE >= 1) fprintf(stderr, "Skipped %s:%" PRIi64 "-%" PRIi64 " %" PRIi64 " %d reads (%d full)\n", chunk->tname, noisy_reg_beg, noisy_reg_end, noisy_reg_end-noisy_reg_beg+1, n_noisy_reg_reads, n_full_reads);
+    }
+    // Require valid ref-cons alignments for all consensuses
+    for (int i = 0; i < n_cons; ++i) {
+        aln_str_t *ref_cons_aln_str = LONGCALLD_REF_CONS_ALN_STR(aln_strs[i]);
+        if (!ref_cons_aln_str->is_valid) {
+            n_cons = 0;
+            break;
+        }
     }
     // update digar based on ref vs read in MSA
     if (n_cons > 0 && ((opt->refine_bam && opt->out_aln_fp != NULL) || opt->out_somatic)) {

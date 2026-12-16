@@ -200,7 +200,7 @@ int write_var_to_vcf(var_t *vars, const struct call_var_opt_t *opt, bam_chunk_t 
         int is_hom = gt1 == gt2; int gt_seperator = '|';
         if (var.PS == 0) {
             gt_seperator = '/';
-            if (gt1 > gt2) { int tmp = gt1; gt1 = gt2; gt2 = tmp;  }
+            if (gt1 == LONGCALLD_GT_MISSING || (gt2 != LONGCALLD_GT_MISSING && gt1 > gt2)) { int tmp = gt1; gt1 = gt2; gt2 = tmp;  }
         }
         // add SVREADS to FORMAT if outputting supporting read names for SVs
         len += snprintf(buffer + len, buf_m - len, "GT:DP:AD:VAF:GQ");
@@ -211,7 +211,11 @@ int write_var_to_vcf(var_t *vars, const struct call_var_opt_t *opt, bam_chunk_t 
         len += snprintf(buffer + len, buf_m - len, "\t");
 
         // GT:DP
-        len += snprintf(buffer + len, buf_m - len, "%d%c%d:%d:", gt1, gt_seperator, gt2, var.DP);
+        if (gt1 == LONGCALLD_GT_MISSING) len += snprintf(buffer + len, buf_m - len, ".");
+        else len += snprintf(buffer + len, buf_m - len, "%d", gt1);
+        if (gt2 == LONGCALLD_GT_MISSING) len += snprintf(buffer + len, buf_m - len, "%c.", gt_seperator);
+        else len += snprintf(buffer + len, buf_m - len, "%c%d", gt_seperator, gt2);
+        len += snprintf(buffer + len, buf_m - len, ":%d:", var.DP);
         // AD
         for (int j = 0; j < 1 + var.n_alt_allele; j++) {
             if (j > 0) len += snprintf(buffer + len, buf_m - len, ",");

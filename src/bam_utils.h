@@ -98,6 +98,7 @@ struct var_site_t;
 struct read_var_profile_t;
 struct call_var_io_aux_t;
 
+extern int LONGCALLD_VERBOSE;
 // static inline int double_check_digar(digar_t *digar) {
 static inline int double_check_digar(digar1_t *digars, int n_digar) {
     if (n_digar == 0) return 0;
@@ -112,7 +113,7 @@ static inline int double_check_digar(digar1_t *digars, int n_digar) {
                 qi = last_qi + digars[last_i].len;
         } else qi = last_qi;
         if (qi != digars[i].qi) {
-            // fprintf(stderr, "Error: digars[%d]=%d, digars[%d]=%d\n", i, digars[i].qi, last_i, qi);
+            if (LONGCALLD_VERBOSE >= 3) fprintf(stderr, "Error: digars[%d]=%d, digars[%d]=%d\n", i, digars[i].qi, last_i, qi);
             return 1;
         }
     }

@@ -15,7 +15,7 @@ endif
 EXTRA_FLAGS = -Wall -Wno-misleading-indentation -Wno-unused-function #-Wno-unused-variable -Wno-alloc-size-larger-than
 
 # Define the version number
-VERSION=0.0.11
+VERSION=0.0.12
 # Get the Git commit hash
 GIT_COMMIT := $(shell git rev-parse --short HEAD 2> /dev/null)
 ifneq ($(GIT_COMMIT),)
@@ -52,10 +52,10 @@ ifeq ($(UNAME_S),Linux) # Linux
 	ifneq ($(portable),)
 		LIB += -static-libgcc -static-libstdc++
 		ifneq ($(opt_lib),)
-			LIB = $(HTSLIB) $(ABPOA_LIB) $(WFA2_LIB) -static-libgcc -static-libstdc++ -L${opt_lib} -lm -lz -lpthread -llzma -lbz2 -lcurl -lssl -lcrypto -lssh2 -ldl -Wl,-Bstatic -ldeflate -Wl,-Bdynamic -lzstd
+			LIB = $(HTSLIB) $(ABPOA_LIB) $(WFA2_LIB) -static-libgcc -static-libstdc++ -L${opt_lib} -lm -lz -lpthread -llzma -lbz2 -lcurl -lssl -lcrypto -lssh2 -ldl -Wl,-Bstatic -ldeflate  -Wl,-Bdynamic -lzstd -lnghttp2
 		else
 			ifneq ($(OPT_LIB),)
-				LIB = $(HTSLIB) $(ABPOA_LIB) $(WFA2_LIB) -static-libgcc -static-libstdc++ -L${OPT_LIB} -lm -lz -lpthread -llzma -lbz2 -lcurl -lssl -lcrypto -lssh2 -ldl -Wl,-Bstatic -ldeflate -Wl,-Bdynamic -lzstd
+				LIB = $(HTSLIB) $(ABPOA_LIB) $(WFA2_LIB) -static-libgcc -static-libstdc++ -L${OPT_LIB} -lm -lz -lpthread -llzma -lbz2 -lcurl -lssl -lcrypto -lssh2 -ldl -Wl,-Bstatic -ldeflate -Wl,-Bdynamic -lzstd -lnghttp2
 			endif
 		endif
 	endif
@@ -143,10 +143,15 @@ $(EDLIB): $(EDLIB_DIR)/src/edlib.cpp $(EDLIB_DIR)/include/edlib.h
 	$(CXX) $(CFLAGS) $(CXXFLAGS) -c $< $(INCLUDE) -o $@
 $(EDLIB_ALL): $(EDLIB)
 
-$(ABPOA_GDB_LIB): 
-	cd $(ABPOA_DIR); make libabpoa gdb=1 sse41=1
+# Avoid excessive alignment of abPOA's common symbols on macOS.
+ifeq ($(UNAME_S),Darwin)
+    ABPOA_CC = CC="$(CC) -fno-common"
+endif
+
+$(ABPOA_GDB_LIB):
+	$(MAKE) -C $(ABPOA_DIR) libabpoa $(ABPOA_CC) gdb=1 sse41=1
 $(ABPOA_NOR_LIB):
-	cd $(ABPOA_DIR); make libabpoa
+	$(MAKE) -C $(ABPOA_DIR) libabpoa $(ABPOA_CC)
 
 $(ABPOA_ALL): $(ABPOA_LIB)
 

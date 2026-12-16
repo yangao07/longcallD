@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <getopt.h>
 #include <string.h>
+#include "call_var_main.h"
 #ifdef __linux__
 #include <sys/sysinfo.h>  // Linux-specific
 #elif __APPLE__
@@ -12,7 +13,6 @@
 #error "Unsupported platform"
 #endif
 #include "main.h"
-#include "call_var_main.h"
 #include "bam_utils.h"
 #include "vcf_utils.h"
 #include "utils.h"

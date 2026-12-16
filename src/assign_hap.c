@@ -22,9 +22,8 @@ void read_init_hap_phase_set(bam_chunk_t *chunk) {
 static int get_var_init_max_cov_allele(int is_ont, cand_var_t *var) {
     // XXX do this for hifi as well ???
     if (is_ont == 1 && var->is_homopolymer_indel) return -1; // not confident
-    int max_cov = 0, max_cov_alle_i = -1, total_cov = 0;
+    int max_cov = 0, max_cov_alle_i = -1;
     for (int i = 0; i < var->n_uniq_alles; ++i) {
-        total_cov += var->alle_covs[i];
         if (var->alle_covs[i] > max_cov) { // prefer ref allele
             max_cov = var->alle_covs[i];
             max_cov_alle_i = i;
@@ -1165,9 +1164,9 @@ int has_dense_diff(bam_chunk_t *chunk, cand_var_t *var, int var_i, digar_t *diga
     if (is_dense) {
         // found dense differences
         if (LONGCALLD_VERBOSE >= 2) {
-            fprintf(stderr, "var %ld has dense differences in digar %d, alt_qi: %d\n", var->pos, var_i, alt_qi);
+            fprintf(stderr, "var %" PRIi64 " has dense differences in digar %d, alt_qi: %d\n", var->pos, var_i, alt_qi);
             for (int i = 0; i < n_diff; ++i) {
-                fprintf(stderr, "%ld ", diff_pos[i]);
+                fprintf(stderr, "%" PRIi64 " ", diff_pos[i]);
             } fprintf(stderr, "\n");
         }
     }
@@ -1491,7 +1490,7 @@ void mark_skip_somatic_reads_based_on_invalid_var(bam_chunk_t *chunk, int var_i)
     for (ovlp_i = 0; ovlp_i < ovlp_n; ++ovlp_i) {
         int read_i = cr_label(read_var_cr, ovlp_b[ovlp_i]);
         if (LONGCALLD_VERBOSE >= 2) {
-            fprintf(stderr, "read %s is skipped for somatic variant calling due to invalid somatic var %d: %ld\n", bam_get_qname(chunk->reads[read_i]), var_i, chunk->cand_vars[var_i].pos);
+            fprintf(stderr, "read %s is skipped for somatic variant calling due to invalid somatic var %d: %" PRIi64 "\n", bam_get_qname(chunk->reads[read_i]), var_i, chunk->cand_vars[var_i].pos);
         }
         chunk->is_skipped_for_somatic[read_i] = 1; // tag read as skipped for somatic variant calling
     }
@@ -1557,7 +1556,7 @@ void mark_somatic_vars(bam_chunk_t *chunk, int target_var_cate) {
         }
         if (n_invalid_reads * 2 >= aux_info->hap_alt_dp) { 
             if (LONGCALLD_VERBOSE >= 2) {
-                fprintf(stderr, "somatic var %d: %ld is marked as non-somatic due to %d (%d) invalid reads\n", var_i, var->pos, n_invalid_reads, aux_info->hap_alt_dp);
+                fprintf(stderr, "somatic var %d: %" PRIi64 " is marked as non-somatic due to %d (%d) invalid reads\n", var_i, var->pos, n_invalid_reads, aux_info->hap_alt_dp);
             }
             mark_non_somatic_var(var); // mark as non-somatic variant
         }
@@ -1651,7 +1650,7 @@ int assign_somatic_hap_based_on_phased_reads(const call_var_opt_t *opt, bam_chun
         hts_pos_t phase_set = -1; int alt_hap = 0; // haplotype with alt somatic var
         phase_set = select_somatic_phase_set_alt_hap(opt, chunk, var_i, p, &alt_hap); // phase_set & alt_hap: no confilct for alt_hap in phase_set
         if (LONGCALLD_VERBOSE >= 2)
-            fprintf(stderr, "CandSomaticVar: %s\t%" PRIi64 "\t%d\t%c\t%d\t%d\t%d\t%ld\t%d\n", chunk->tname, var->pos, var->ref_len, BAM_CIGAR_STR[var->var_type], var->alt_len, var->total_cov, var->alle_covs[1], phase_set, alt_hap);
+            fprintf(stderr, "CandSomaticVar: %s\t%" PRIi64 "\t%d\t%c\t%d\t%d\t%d\t%" PRIi64 "\t%d\n", chunk->tname, var->pos, var->ref_len, BAM_CIGAR_STR[var->var_type], var->alt_len, var->total_cov, var->alle_covs[1], phase_set, alt_hap);
         // update hap_to_cons_alle based on phase_set_to_use
         if (phase_set > 0 && alt_hap != 0) { // phased somatic var
             assert(alt_hap == 1 || alt_hap == 2);

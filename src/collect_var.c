@@ -657,7 +657,7 @@ void post_process_noisy_regs(bam_chunk_t *chunk, const call_var_opt_t *opt, int 
     chunk->chunk_noisy_regs = cr_merge(noisy_regs, 0, -1, -1);
     // print noisy regions
     if (LONGCALLD_VERBOSE >= 2) {
-        fprintf(stderr, "Post-process noisy regions: %s:%" PRIi64 "-%" PRIi64 " %ld regions\n", chunk->tname, chunk->reg_beg, chunk->reg_end, chunk->chunk_noisy_regs->n_r);
+        fprintf(stderr, "Post-process noisy regions: %s:%" PRIi64 "-%" PRIi64 " %" PRIi64 " regions\n", chunk->tname, chunk->reg_beg, chunk->reg_end, chunk->chunk_noisy_regs->n_r);
         for (int i = 0; i < chunk->chunk_noisy_regs->n_r; ++i) {
             fprintf(stderr, "NoisyReg: %s:%d-%d %d\n", chunk->tname, cr_start(chunk->chunk_noisy_regs, i), cr_end(chunk->chunk_noisy_regs, i), cr_label(chunk->chunk_noisy_regs, i));
         }
@@ -839,7 +839,7 @@ void merge_clean_somatic_vars(const call_var_opt_t *opt, cand_var_t *cand_vars, 
             int comp = -1;
             if (var1->var_type == BAM_CINS && var2->var_type == BAM_CINS) { // two INSs
                 int min_alt_len = MIN_OF_TWO(var1->alt_len, var2->alt_len);
-                if (min_alt_len >= abs(var1->pos - var2->pos)) { // ovlp
+                if (min_alt_len >= llabs(var1->pos - var2->pos)) { // ovlp
                     int min_len = MIN_OF_TWO(var1->alt_len, var2->alt_len);
                     int max_len = MAX_OF_TWO(var1->alt_len, var2->alt_len);
                     if (min_len >= max_len * 0.8 && (vntr_fuzzy_comp_seq(opt, var1->alt_seq, var1->alt_len, var2->alt_seq, var2->alt_len) == 0))
@@ -992,7 +992,7 @@ int classify_cand_vars(bam_chunk_t *chunk, int n_var_sites, const call_var_opt_t
 
     // print all noisy regions
     if (LONGCALLD_VERBOSE >= 2) {
-        fprintf(stderr, "After classify var: %ld total noisy regions\n", chunk->chunk_noisy_regs->n_r);
+        fprintf(stderr, "After classify var: %" PRIi64 " total noisy regions\n", chunk->chunk_noisy_regs->n_r);
         for (int i = 0; i < chunk->chunk_noisy_regs->n_r; ++i) {
             fprintf(stderr, "NoisyReg: %s:%d-%d %d\n", chunk->tname, cr_start(chunk->chunk_noisy_regs, i), cr_end(chunk->chunk_noisy_regs, i), cr_label(chunk->chunk_noisy_regs, i));
         }
@@ -1490,13 +1490,12 @@ int make_variants(const call_var_opt_t *opt, bam_chunk_t *chunk, var_t **_var) {
         hap1_alle = cand_vars[cand_i].hap_to_cons_alle[hap1_idx];
         hap2_alle = cand_vars[cand_i].hap_to_cons_alle[hap2_idx];
         is_hom = 0; hom_alt_is_set = 0;
-        if (hap1_alle == -1 && hap2_alle == -1) { // homozygous
+        if (hap1_alle == -1 && hap2_alle == -1) {
             is_hom = 1;
-            hap1_alle = hap2_alle = hom_alle;
-            if (LONGCALLD_VERBOSE >= 2) _err_warning("Warning: both hap1 and hap2 are -1, set to hom_alle: %d var: %s:%" PRIi64 "\n", hom_alle, chunk->tname, cand_vars[cand_i].pos);
-        } else if (hap1_alle == hap2_alle) is_hom = 1;
-        if (hap1_alle == -1) hap1_alle = LONGCALLD_REF_ALLELE;
-        if (hap2_alle == -1) hap2_alle = LONGCALLD_REF_ALLELE;
+            hap1_alle = hap2_alle = hom_alle == -1 ? LONGCALLD_REF_ALLELE : hom_alle;
+        } else if (hap1_alle == hap2_alle) {
+            is_hom = 1;
+        }
 
         var->vars[i].type = cand_vars[cand_i].var_type;
         if (chunk->var_i_to_cate[cand_i] == LONGCALLD_CAND_SOMATIC_VAR) var->vars[i].is_somatic = 1;
@@ -1532,7 +1531,9 @@ int make_variants(const call_var_opt_t *opt, bam_chunk_t *chunk, var_t **_var) {
         var->vars[i].is_clean = (chunk->var_i_to_cate[cand_i] & LONGCALLD_CAND_GERMLINE_CLEAN_VAR_CATE) != 0;
         for (int hap=1; hap <= 2; ++hap) {
             int hap_alle = hap == 1 ? hap1_alle : hap2_alle;
-            if (hap_alle != 0) { // alt allele
+            if (hap_alle == -1) {
+                var->vars[i].GT[hap-1] = LONGCALLD_GT_MISSING;
+            } else if (hap_alle != LONGCALLD_REF_ALLELE) { // alt allele
                 if (is_hom && hom_alt_is_set) {
                     var->vars[i].GT[hap-1] = var->vars[i].n_alt_allele;
                     continue;
@@ -2170,6 +2171,7 @@ void update_cand_var_profile_from_cons_aln_str1(int clu_n_seqs, int *clu_read_id
     // uint8_t *ref_seq = msa_seqs[clu_n_seqs+1];
     for (int i = 0; i < clu_n_seqs; ++i) {
         aln_str_t *cons_aln_str = LONGCALLD_CONS_READ_ALN_STR(clu_aln_strs, i);
+        if (!cons_aln_str->is_valid) continue;
         int read_id = clu_read_ids[i];
         update_cand_var_profile_from_cons_aln_str(cons_aln_str, ref_pos_beg, noisy_vars, n_vars, p+read_id);
     }
@@ -2268,6 +2270,7 @@ int update_cand_var_profile_from_cons_aln_str2(const call_var_opt_t *opt, bam_ch
             if (LONGCALLD_VERBOSE >= 2) fprintf(stderr, "%d: %s\n", read_id, bam_get_qname(chunk->reads[read_id]));
             aln_str_t *cons_aln_str = LONGCALLD_CONS_READ_ALN_STR(clu_aln_str, j);
             aln_str_t *ref_cons_aln_str = LONGCALLD_REF_CONS_ALN_STR(clu_aln_str);
+            if (!cons_aln_str->is_valid || !ref_cons_aln_str->is_valid) continue;
             update_cand_var_profile_from_cons_aln_str21(i+1, cons_aln_str, ref_cons_aln_str, noisy_reg_beg, *noisy_vars, n_vars, var_from_cons_idx, p1);
         }
     }
@@ -2460,6 +2463,12 @@ int make_somatic_vars_from_aln_str(const call_var_opt_t *opt, bam_chunk_t *chunk
     for (int i = 0; i < n_cons; ++i) {
         for (int j = 0; j < clu_n_seqs[i]; ++j) {
             aln_str_t *ref_read_aln_str = LONGCALLD_REF_READ_ALN_STR(aln_strs[i], j);
+            if (!ref_read_aln_str->is_valid) {
+                read_wise_noisy_somatic_vars[read_i] = NULL;
+                read_wise_noisy_somatic_var_cate[read_i] = NULL;
+                read_wise_n_noisy_somatic_vars[read_i++] = 0;
+                continue;
+            }
             // 1) collect all candidate somatic vars from msa_aln of read vs ref alignment (from POA, so could be wrong)
             int n_vars = make_cand_vars_from_msa(opt, chunk, noisy_reg_beg, ref_read_aln_str->target_aln, ref_read_aln_str->query_aln, ref_read_aln_str->aln_len,
                                                  &read_wise_noisy_somatic_vars[read_i], &read_wise_noisy_somatic_var_cate[read_i], 1);
@@ -2563,6 +2572,8 @@ int make_somatic_vars_from_aln_str(const call_var_opt_t *opt, bam_chunk_t *chunk
     *noisy_somatic_p = init_read_var_profile(chunk->n_reads, n_somatic_vars);
     for (int i = 0; i < n_cons; ++i) {
         for (int j = 0; j < clu_n_seqs[i]; ++j) {
+            aln_str_t *ref_read_aln_str = LONGCALLD_REF_READ_ALN_STR(aln_strs[i], j);
+            if (!ref_read_aln_str->is_valid) continue;
             int read_id = clu_read_ids[i][j];
             update_read_vs_somatic_var_profile_from_digar(opt, chunk, chunk->digars+read_id, n_somatic_vars, *noisy_somatic_vars, (*noisy_somatic_p)+read_id);
             // get full_cover & allele_i: update total_cov and alle_covs
@@ -2675,6 +2686,7 @@ int collect_noisy_vars1(bam_chunk_t *chunk, const call_var_opt_t *opt, int noisy
         aln_strs[i] = (aln_str_t*)malloc((1 + n_noisy_reads * 2) * sizeof(aln_str_t));
         for (int j = 0; j < 1+n_noisy_reads*2; ++j) {
             aln_strs[i][j].target_aln = NULL; aln_strs[i][j].query_aln = NULL; aln_strs[i][j].aln_len = 0;
+            aln_strs[i][j].is_valid = 0; // set as invalid at initialization
         }
     }
     n_cons = collect_noisy_reg_aln_strs(opt, chunk, noisy_reg_beg, noisy_reg_end, noisy_reg_i, n_noisy_reads, noisy_reads, ref_seq, ref_seq_len, // both cons_seqs and msa_seqs are separated for n_cons==2
@@ -2786,7 +2798,7 @@ int read_has_dense_seq_error(int max_n_seq_errors, int win, digar_t *digars) {
         hts_pos_t cur_pos = seq_error_pos[i];
         hts_pos_t last_pos = seq_error_pos[i - max_n_seq_errors-1];
         if (cur_pos - last_pos <= win) {
-            fprintf(stderr, "dense: %ld-%ld\n", last_pos, cur_pos);
+            fprintf(stderr, "dense: %" PRIi64 "-%" PRIi64 "\n", last_pos, cur_pos);
             has_dense_error = 1; // found dense seq errors
             break;
         }
@@ -2924,7 +2936,7 @@ void collect_var_main(const call_var_pl_t *pl, bam_chunk_t *chunk) {
         classify_cand_vars(chunk, n_var_sites, opt);
 
     if (LONGCALLD_VERBOSE >= 2) {
-        fprintf(stderr, "AllNoisyRegions: %s:%" PRIi64 "-%" PRIi64 " (%ld)\n", chunk->tname, chunk->reg_beg, chunk->reg_end, chunk->chunk_noisy_regs ? chunk->chunk_noisy_regs->n_r : 0);
+        fprintf(stderr, "AllNoisyRegions: %s:%" PRIi64 "-%" PRIi64 " (%" PRIi64 ")\n", chunk->tname, chunk->reg_beg, chunk->reg_end, chunk->chunk_noisy_regs ? chunk->chunk_noisy_regs->n_r : 0);
         for (int i = 0; i < chunk->chunk_noisy_regs->n_r; ++i) {
             fprintf(stderr, "NoisyRegion: %s:%d-%d (%d)\n", chunk->tname, cr_start(chunk->chunk_noisy_regs, i), cr_end(chunk->chunk_noisy_regs, i), cr_label(chunk->chunk_noisy_regs, i));
         }

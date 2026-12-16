@@ -22,6 +22,7 @@
 #define LONGCALLD_MIN_CAND_AF 0.20 // AF < 0.20: not germline het.
 #define LONGCALLD_MAX_CAND_AF 0.80 // AF > 0.80: not germline het.
 #define LONGCALLD_DEF_PLOID 2 // diploid
+#define LONGCALLD_GT_MISSING (-1)
 #define LONGCALLD_REF_ALLELE 0
 #define LONGCALLD_ALT_ALLELE1 1
 #define LONGCALLD_ALT_ALLELE2 2
@@ -115,7 +116,7 @@ typedef struct {
 
     int n_alt_allele; // currently, only one alt allele
     uint8_t **alt_bases; int *alt_len;
-    int DP, AD[2]; uint8_t GT[2]; // DP/AD/GT
+    int DP, AD[2], GT[2]; // DP/AD/GT
     int QUAL, GQ, PL[6]; // phred-scaled, QUAL/FILTER/GQ/PL
     int *alt_read_i;
 } var1_t;

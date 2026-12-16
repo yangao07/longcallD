@@ -709,7 +709,6 @@ int collect_digar_from_eqx_cigar(bam_chunk_t *chunk, int read_i, const struct ca
     digar->n_digar = 0; digar->m_digar = 2 * n_cigar; digar->digars = (digar1_t*)malloc(n_cigar * 2 * sizeof(digar1_t));
     digar->noisy_regs = cr_init();
     digar->beg = pos; digar->end = bam_endpos(read); digar->is_rev = bam_is_rev(read);
-    uint32_t qlen = read->core.l_qseq;
     longcalld_copy_digar_read_buffers(chunk, read, digar);
     int _n_digar = 0, _m_digar = 2 * n_cigar; digar1_t *_digars = (digar1_t*)malloc(_m_digar * sizeof(digar1_t));
     int rlen = bam_cigar2rlen(n_cigar, cigar); int tlen = chunk->whole_ref_len;
@@ -856,7 +855,6 @@ int collect_digar_from_cs_tag(bam_chunk_t *chunk, int read_i, const struct call_
 
     digar->n_digar = 0; digar->m_digar = 2 * n_cigar; digar->digars = (digar1_t*)malloc(n_cigar * 2 * sizeof(digar1_t));
     digar->noisy_regs = cr_init();
-    uint32_t qlen = read->core.l_qseq;
     longcalld_copy_digar_read_buffers(chunk, read, digar);
     int _n_digar = 0, _m_digar = 2 * n_cigar; digar1_t *_digars = (digar1_t*)malloc(_m_digar * sizeof(digar1_t));
     char *cs = bam_aux2Z(cs_tag);
@@ -1014,7 +1012,6 @@ int collect_digar_from_MD_tag(bam_chunk_t *chunk, int read_i, const struct call_
 
     digar->n_digar = 0; digar->m_digar = 2 * n_cigar; digar->digars = (digar1_t*)malloc(n_cigar * 2 * sizeof(digar1_t));
     digar->noisy_regs = cr_init();
-    uint32_t qlen = read->core.l_qseq;
     longcalld_copy_digar_read_buffers(chunk, read, digar);
     int _n_digar = 0, _m_digar = 2 * n_cigar; digar1_t *_digars = (digar1_t*)malloc(_m_digar * sizeof(digar1_t));
     char *md = bam_aux2Z(s); int md_i = 0;
@@ -1186,7 +1183,6 @@ int collect_digar_from_ref_seq(bam_chunk_t *chunk, int read_i, const struct call
 
     digar->n_digar = 0; digar->m_digar = 2 * n_cigar; digar->digars = (digar1_t*)malloc(n_cigar * 2 * sizeof(digar1_t));
     digar->noisy_regs = cr_init();
-    uint32_t qlen = read->core.l_qseq;
     longcalld_copy_digar_read_buffers(chunk, read, digar);
     int _n_digar = 0, _m_digar = 2 * n_cigar; digar1_t *_digars = (digar1_t*)malloc(_m_digar * sizeof(digar1_t));
     int rlen = bam_cigar2rlen(n_cigar, cigar); int tlen = chunk->whole_ref_len;
@@ -1941,13 +1937,16 @@ int refine_bam1(bam_chunk_t *chunk, int read_i, bam1_t *b) {
     return 0;
 }
 
-int write_unprocessed_read_to_bam(bam_chunk_t *chunk, bam_hdr_t *header, htsFile *out_aln_fp, bam1_t *read) {
-    // write unprocessed read to bam
+static void clear_read_phase_tags(bam1_t *read) {
     uint8_t *hp = bam_aux_get(read, "HP");
     if (hp != NULL) bam_aux_del(read, hp);
 
-    uint8_t *ps_tag = bam_aux_get(read, "PS");
-    if (ps_tag != NULL) bam_aux_del(read, ps_tag);
+    uint8_t *ps = bam_aux_get(read, "PS");
+    if (ps != NULL) bam_aux_del(read, ps);
+}
+
+int write_unprocessed_read_to_bam(bam_chunk_t *chunk, bam_hdr_t *header, htsFile *out_aln_fp, bam1_t *read) {
+    clear_read_phase_tags(read);
     if (sam_write1(out_aln_fp, header, read) < 0) _err_error_exit("Failed to write BAM record. %s:%" PRIi64 " %s\n", chunk->tname, read->core.pos+1, bam_get_qname(read));
     return 0;
 }
@@ -1964,41 +1963,12 @@ int write_processed_read_to_bam(const call_var_opt_t *opt, bam_chunk_t *chunk, b
         if (refine_bam1(chunk, read_i, read) != 0)
             _err_error_exit("Failed to refine BAM record: %s:%" PRId64 " %s\n", chunk->tname, read->core.pos+1, bam_get_qname(read));
     }
-    // Add HP tag
     int hap = chunk->haps[read_i];
-    if (hap != 0) {
-        // check if HP tag exists
-        uint8_t *hp = bam_aux_get(read, "HP");
-        if (hp != NULL) {
-            if (hap != bam_aux2i(hp)) {
-                bam_aux_del(read, hp);
-                bam_aux_append(read, "HP", 'i', 4, (uint8_t *)&(hap));
-            }
-        } else {
-            bam_aux_append(read, "HP", 'i', 4, (uint8_t *)&(hap));
-        }
-    } else {
-        // remove HP tag if hap is 0
-        uint8_t *hp = bam_aux_get(read, "HP");
-        if (hp != NULL) bam_aux_del(read, hp);
-    }
-    // Add PS tag
     hts_pos_t ps = chunk->phase_sets[read_i];
-    if (ps > 0) {
-        // check if PS tag exists
-        uint8_t *ps_tag = bam_aux_get(read, "PS");
-        if (ps_tag != NULL) {
-            if (ps != bam_aux2i(ps_tag)) {
-                bam_aux_del(read, ps_tag);
-                bam_aux_append(read, "PS", 'i', 4, (uint8_t *)&(ps));
-            }
-        } else {
-            bam_aux_append(read, "PS", 'i', 4, (uint8_t *)&(ps));
-        }
-    } else {
-        // remove PS tag if ps is 0
-        uint8_t *ps_tag = bam_aux_get(read, "PS");
-        if (ps_tag != NULL) bam_aux_del(read, ps_tag);
+    clear_read_phase_tags(read);
+    if ((hap == 1 || hap == 2) && ps > 0 && ps <= UINT32_MAX) {
+        if (bam_aux_update_int(read, "HP", hap) < 0 || bam_aux_update_int(read, "PS", ps) < 0)
+            _err_error_exit("Failed to set phase tags for %s\n", bam_get_qname(read));
     }
     // write to bam
     if (sam_write1(opt->out_aln_fp, header, read) < 0) _err_error_exit("Failed to write BAM record. %s:%" PRIi64 " %s\n", chunk->tname, read->core.pos+1, bam_get_qname(read));
