@@ -8,24 +8,23 @@
 [![Published in bioRxiv](https://img.shields.io/badge/Published%20in-bioRxiv-red.svg)](https://www.biorxiv.org/content/10.64898/2026.03.20.713111v1)
 <!-- [![GitHub Issues](https://img.shields.io/github/issues/yangao07/longcallD.svg?label=Issues)](https://github.com/yangao07/longcallD/issues) -->
 
-## Updates (release v0.0.11)
+## Updates (release v0.0.12)
 
 * Bugs fixes:
-  * memory allocation(#21)
-  * loop index not used in scanning qualities (#23)
-* Speed improvement (#26)
-* Add VAF (variant allele frequency) to output VCF (FORMAT field) (#22) 
+  * refined BAM record with HP but not PS ([issue 28]((https://github.com/yangao07/longcallD/issues/28)))
+  * unexpected genotypes ([issue 29]((https://github.com/yangao07/longcallD/issues/29)))
+  * read length error in refined BAM ([issue 33]((https://github.com/yangao07/longcallD/issues/33)))
 
 
 ## Getting Started
 ```sh
 # Download pre-built executables and test data (recommended)
 # Linux-x64
-wget https://github.com/yangao07/longcallD/releases/download/v0.0.11/longcallD-v0.0.11_x64-linux.tar.gz
-tar -zxvf longcallD-v0.0.11_x64-linux.tar.gz && cd longcallD-v0.0.11_x64-linux
+wget https://github.com/yangao07/longcallD/releases/download/v0.0.12/longcallD-v0.0.12_x64-linux.tar.gz
+tar -zxvf longcallD-v0.0.12_x64-linux.tar.gz && cd longcallD-v0.0.12_x64-linux
 # MacOS-arm64
-wget https://github.com/yangao07/longcallD/releases/download/v0.0.11/longcallD-v0.0.11_arm64-macos.tar.gz
-tar -zxvf longcallD-v0.0.11_arm64-macos.tar.gz && cd longcallD-v0.0.11_arm64-macos
+wget https://github.com/yangao07/longcallD/releases/download/v0.0.12/longcallD-v0.0.12_arm64-macos.tar.gz
+tar -zxvf longcallD-v0.0.12_arm64-macos.tar.gz && cd longcallD-v0.0.12_arm64-macos
 
 # PacBio HiFi reads
 ./longcallD call ./test_data/chr11_2M.fa ./test_data/HG002_chr11_hifi_test.bam --hifi > HG002_hifi_test.vcf
@@ -37,7 +36,7 @@ man ./longcallD.1
 ``` -->
 
 ## Table of Contents
-- [Updates (release v0.0.11)](#updates-release-v0011)
+- [Updates (release v0.0.12)](#updates-release-v0012)
 - [Getting Started](#getting-started)
 - [Table of Contents](#table-of-contents)
 - [Introduction](#introduction)
@@ -85,13 +84,13 @@ Providing the annotation sequence of common mobile elements, i.e., Alu/L1/SVA, u
 ### Pre-built executables (recommended)
 **Linux-x64**
 ```
-wget https://github.com/yangao07/longcallD/releases/download/v0.0.11/longcallD-v0.0.11_x64-linux.tar.gz
-tar -zxvf longcallD-v0.0.11_x64-linux.tar.gz
+wget https://github.com/yangao07/longcallD/releases/download/v0.0.12/longcallD-v0.0.12_x64-linux.tar.gz
+tar -zxvf longcallD-v0.0.12_x64-linux.tar.gz
 ```
 **MacOS-arm64**
 ```
-wget https://github.com/yangao07/longcallD/releases/download/v0.0.11/longcallD-v0.0.11_arm64-macos.tar.gz
-tar -zxvf longcallD-v0.0.11_arm64-macos.tar.gz
+wget https://github.com/yangao07/longcallD/releases/download/v0.0.12/longcallD-v0.0.12_arm64-macos.tar.gz
+tar -zxvf longcallD-v0.0.12_arm64-macos.tar.gz
 ```
 
 **Linux-arm64/macOS-x64**
@@ -107,9 +106,9 @@ conda install -c bioconda longcalld
 ### Build from source
 To compile longcallD from source, ensure you have **GCC/clang(9.0+)** and **zlib/libbz2/liblzma/libcurl** (for htslib) installed. 
 ```
-wget https://github.com/yangao07/longcallD/releases/download/v0.0.11/longcallD-v0.0.11.tar.gz
-tar -zxvf longcallD-v0.0.11.tar.gz
-cd longcallD-v0.0.11; make
+wget https://github.com/yangao07/longcallD/releases/download/v0.0.12/longcallD-v0.0.12.tar.gz
+tar -zxvf longcallD-v0.0.12.tar.gz
+cd longcallD-v0.0.12; make
 ```
 
 ### Build from repository
