@@ -2,7 +2,7 @@
 UNAME_S := $(shell uname -s)
 UNAME_M := $(shell uname -m)
 
-CXXFLAGS += -std=c++11
+CXXFLAGS += $(EXTRA_CXXFLAGS) -std=c++11
 
 # add -fno-tree-vectorize to avoid certain vectorization errors in O3 optimization
 # right now, we are using -O3 for the best performance, and no vectorization errors were found
@@ -34,10 +34,12 @@ WFA2_LIB    = $(WFA2_DIR)/lib/libwfa.a
 
 LIB_PATH    =
 # Subprojects such as abPOA do not honor CPPFLAGS or LDFLAGS.
-ifeq ($(UNAME_S),Darwin)
-    DEP_PREFIX := $(shell brew --prefix 2>/dev/null)
-else ifeq ($(UNAME_S),Linux)
-    DEP_PREFIX := $(CONDA_PREFIX)
+ifndef DEP_PREFIX
+    ifeq ($(UNAME_S),Darwin)
+        DEP_PREFIX := $(shell brew --prefix 2>/dev/null)
+    else ifeq ($(UNAME_S),Linux)
+        DEP_PREFIX := $(CONDA_PREFIX)
+    endif
 endif
 ifneq ($(DEP_PREFIX),)
     LIB_PATH = -L$(DEP_PREFIX)/lib
@@ -86,7 +88,7 @@ else
 	WFA2_LIB  = $(WFA_NOR_LIB)
 endif
 
-CFLAGS = $(OPT_FLAGS) $(EXTRA_FLAGS) -DLONGCALLD_VERSION=\"$(LONGCALLD_VERSION)\"
+CFLAGS = $(EXTRA_CFLAGS) $(OPT_FLAGS) $(EXTRA_FLAGS) -DLONGCALLD_VERSION=\"$(LONGCALLD_VERSION)\"
 
 BIN_LDFLAGS =
 
@@ -95,7 +97,7 @@ ifeq ($(UNAME_S),Linux)
 endif
 
 
-HTSLIB_CFLAGS = -g -O2
+HTSLIB_CFLAGS = $(EXTRA_CFLAGS) -g -O2
 ifeq ($(UNAME_S),Linux)
     ifeq ($(UNAME_M),x86_64)
         HTSLIB_CFLAGS += -mssse3
@@ -142,7 +144,7 @@ $(HTS_ALL): $(HTSLIB)
 
 $(HTSLIB): $(HTSLIB_DIR)/configure.ac
 ifneq ($(shell command -v autoreconf),)
-	cd $(HTSLIB_DIR) && autoreconf -i && ./configure CC="$(CC)" CFLAGS="$(HTSLIB_CFLAGS)"
+	cd $(HTSLIB_DIR) && autoreconf -i && ./configure $(HTSLIB_CONFIGURE_FLAGS) CC="$(CC)" CFLAGS="$(HTSLIB_CFLAGS)"
 endif
 	$(MAKE) -C $(HTSLIB_DIR) libhts.a CC="$(CC)" CFLAGS="$(HTSLIB_CFLAGS)"
 
@@ -150,24 +152,25 @@ $(EDLIB): $(EDLIB_DIR)/src/edlib.cpp $(EDLIB_DIR)/include/edlib.h
 	$(CXX) $(CFLAGS) $(CXXFLAGS) -c $< $(INCLUDE) -o $@
 $(EDLIB_ALL): $(EDLIB)
 
-# Avoid excessive alignment of abPOA's common symbols on macOS.
+# Keep abPOA local even when PREFIX points to a package installation.
+ABPOA_FLAGS = $(EXTRA_CFLAGS) $(OPT_FLAGS)
 ifeq ($(UNAME_S),Darwin)
-    ABPOA_CC = CC="$(CC) -fno-common $(if $(filter x86_64,$(UNAME_M)),-march=x86-64)"
-else ifeq ($(UNAME_S)-$(UNAME_M),Linux-x86_64)
-    # Start from baseline x86-64 so abPOA's SSE builds don't inherit AVX2.
-    ABPOA_CC = CC="$(CC) -march=x86-64"
+    ABPOA_FLAGS += -fno-common
+endif
+ifeq ($(UNAME_M),x86_64)
+    # Reset any inherited AVX baseline before abPOA selects each SIMD variant.
+    ABPOA_FLAGS += -march=x86-64
 endif
 
-$(ABPOA_GDB_LIB):
-	$(MAKE) -C $(ABPOA_DIR) libabpoa $(ABPOA_CC) gdb=1 sse41=1
-$(ABPOA_NOR_LIB):
-	$(MAKE) -C $(ABPOA_DIR) libabpoa $(ABPOA_CC)
+$(ABPOA_GDB_LIB) $(ABPOA_NOR_LIB):
+	$(MAKE) -C $(ABPOA_DIR) libabpoa PREFIX="$(abspath $(ABPOA_DIR))" \
+	    ARCH="$(UNAME_M)" OPT_FLAGS="$(ABPOA_FLAGS)" $(if $(filter $(ABPOA_GDB_LIB),$@),gdb=1 sse41=1)
 
 $(ABPOA_ALL): $(ABPOA_LIB)
 
 $(WFA2_LIB):
 	$(MAKE) -C $(WFA2_DIR) setup
-	$(MAKE) -C $(WFA2_DIR) lib_wfa CC_FLAGS="$(CC_FLAGS) $(OPT_FLAGS)"
+	$(MAKE) -C $(WFA2_DIR) lib_wfa CC_FLAGS="$(CC_FLAGS) $(EXTRA_CFLAGS) $(OPT_FLAGS)"
 $(WFA2_ALL): $(WFA2_LIB)
 
 

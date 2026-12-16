@@ -1,0 +1,49 @@
+{% set name = "longcalld" %}
+{% set version = "0.0.12" %}
+
+package:
+  name: {{ name }}
+  version: {{ version }}
+
+source:
+  url: https://github.com/yangao07/longcallD/releases/download/v{{ version }}/longcallD-v{{ version }}.tar.gz
+  sha256: 4acd67d66116d24fbee7aa73ed037df4ce79ea637e8997e20b8ecd1965fee548
+
+build:
+  number: 0
+  run_exports:
+    - {{ pin_subpackage(name, max_pin="x") }}
+
+requirements:
+  build:
+    - make
+    - autoconf
+    - automake
+    - perl
+    - {{ compiler('c') }}
+    - {{ compiler('cxx') }}
+    - {{ stdlib('c') }}
+  host:
+    - libcurl
+    - bzip2
+    - liblzma-devel
+    - zlib
+    - libdeflate
+    - openssl  # [linux]
+
+test:
+  commands:
+    - longcallD call --version 2>&1 | grep -Fx '{{ version }}'
+
+about:
+  home: https://github.com/yangao07/longcallD
+  license: MIT
+  license_family: MIT
+  license_file: LICENSE
+  summary: "longcallD: local-haplotagging-based small and structural variant calling"
+  dev_url: https://github.com/yangao07/longcallD
+
+extra:
+  additional-platforms:
+    - linux-aarch64
+    - osx-arm64
