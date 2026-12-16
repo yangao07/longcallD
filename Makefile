@@ -146,6 +146,9 @@ $(EDLIB_ALL): $(EDLIB)
 # Avoid excessive alignment of abPOA's common symbols on macOS.
 ifeq ($(UNAME_S),Darwin)
     ABPOA_CC = CC="$(CC) -fno-common"
+else ifeq ($(UNAME_S)-$(UNAME_M),Linux-x86_64)
+    # Start from baseline x86-64 so abPOA's SSE builds don't inherit AVX2.
+    ABPOA_CC = CC="$(CC) -march=x86-64"
 endif
 
 $(ABPOA_GDB_LIB):
