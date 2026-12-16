@@ -1330,7 +1330,7 @@ int wfa_collect_noisy_aln_str_with_ps_hap(const call_var_opt_t *opt, int samplin
             ps_hap_read_names[n_ps_hap_reads] = names[i];
             n_ps_hap_reads++;
         }
-        if (ps_hap_read_lens[0] >= opt->max_noisy_reg_len) {
+        if (n_ps_hap_reads == 0 || ps_hap_read_lens[0] >= opt->max_noisy_reg_len) {
             if (LONGCALLD_VERBOSE >= 2) fprintf(stderr, "SkipRegion: %" PRIi64 " %d %d %d\n", ps, hap, n_ps_hap_reads, ps_hap_read_lens[0]);
             break;
         }
