@@ -9,22 +9,30 @@ on:
 jobs:
   build-linux:
     strategy:
+      fail-fast: false
       matrix:
-        os: [ubuntu-latest, ubuntu-24.04-arm] # test on x64 and arm64
+        include:
+          - os: ubuntu-latest
+            arch: x86_64
+          - os: ubuntu-24.04-arm
+            arch: aarch64
     runs-on: ${{ matrix.os }}
 
     steps:
     - uses: actions/checkout@v4
       with:
-        submodules: 'true'
-    - name: Update submodules
-      run: git submodule update --init --recursive
+        submodules: recursive
+    - name: Verify runner architecture
+      run: test "$(uname -m)" = "${{ matrix.arch }}"
     - name: Install dependencies
       run: |
         sudo apt-get update
         sudo apt-get install autoconf automake make gcc perl zlib1g-dev libbz2-dev liblzma-dev libcurl4-openssl-dev libssl-dev libdeflate-dev
     - name: make
-      run: make
+      run: make -j2
     - name: Run tests
       run: |
         ./bin/longcallD call --version
+        ./bin/longcallD call --hifi --refine-aln -b test.bam test_data/chr11_2M.fa test_data/HG002_chr11_hifi_test.bam > test.vcf
+        test -s test.bam
+        grep -q '^#CHROM' test.vcf

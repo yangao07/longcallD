@@ -9,23 +9,30 @@ on:
 jobs:
   build-macos:
     strategy:
+      fail-fast: false
       matrix:
-        # os: [macos-latest, macos-latest-large] # test on arm64 and x64
-        os: [macos-latest] # test on arm64 and x64
+        include:
+          - os: macos-15-intel
+            arch: x86_64
+          - os: macos-15
+            arch: arm64
     runs-on: ${{ matrix.os }}
       
     steps:
     - uses: actions/checkout@v4
       with:
-        submodules: 'true'
-    - name: Update submodules
-      run: git submodule update --init --recursive
+        submodules: recursive
+    - name: Verify runner architecture
+      run: test "$(uname -m)" = "${{ matrix.arch }}"
     - name: Install dependencies
       run: |
         brew update
         brew install autoconf automake make gcc perl zlib bzip2 xz curl openssl libdeflate
     - name: make
-      run: make
+      run: make -j2
     - name: Run tests
       run: |
         ./bin/longcallD call --version
+        ./bin/longcallD call --hifi --refine-aln -b test.bam test_data/chr11_2M.fa test_data/HG002_chr11_hifi_test.bam > test.vcf
+        test -s test.bam
+        grep -q '^#CHROM' test.vcf

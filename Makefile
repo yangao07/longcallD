@@ -1,14 +1,8 @@
-GCC_CHECK := $(shell gcc --version | head -n 1 | grep -i "clang")
-
 # Check if the OS is macOS or linux
 UNAME_S := $(shell uname -s)
 UNAME_M := $(shell uname -m)
 
-ifeq ($(GCC_CHECK),) # gcc
-	CXXFLAGS = -std=c++11
-else # clang
-	CXXFLAGS = -std=c++11 -stdlib=libc++
-endif
+CXXFLAGS += -std=c++11
 
 # add -fno-tree-vectorize to avoid certain vectorization errors in O3 optimization
 # right now, we are using -O3 for the best performance, and no vectorization errors were found
@@ -39,11 +33,22 @@ WFA2_DIR    = ./WFA2-lib
 WFA2_LIB    = $(WFA2_DIR)/lib/libwfa.a
 
 LIB_PATH    =
+# Subprojects such as abPOA do not honor CPPFLAGS or LDFLAGS.
+ifeq ($(UNAME_S),Darwin)
+    DEP_PREFIX := $(shell brew --prefix 2>/dev/null)
+else ifeq ($(UNAME_S),Linux)
+    DEP_PREFIX := $(CONDA_PREFIX)
+endif
+ifneq ($(DEP_PREFIX),)
+    LIB_PATH = -L$(DEP_PREFIX)/lib
+    export CPATH := $(DEP_PREFIX)/include$(if $(CPATH),:$(CPATH))
+    export LIBRARY_PATH := $(DEP_PREFIX)/lib$(if $(LIBRARY_PATH),:$(LIBRARY_PATH))
+endif
 LIB         = $(HTSLIB) $(ABPOA_LIB) $(WFA2_LIB) $(LIB_PATH) -lm -lz -lpthread -llzma -lbz2 -lcurl
 INCLUDE     = -I $(HTSLIB_DIR) -I $(EDLIB_INC_DIR) -I $(ABPOA_INC_DIR) -I $(WFA2_DIR)
 
 # Try linking against libdeflate
-ifeq ($(shell echo "int main() {return 0;}" | ${CC} -x c - $(LIB_PATH) -ldeflate >/dev/null 2>&1 && echo "yes"),yes)
+ifeq ($(shell echo "int main() {return 0;}" | ${CC} -x c - $(LIB_PATH) -ldeflate -o /dev/null >/dev/null 2>&1 && echo "yes"),yes)
 	LIB += -ldeflate
 endif
 
@@ -68,14 +73,13 @@ endif
 
 ABPOA_GDB_LIB = ./abPOA/lib/libabpoa_sse41.a
 ABPOA_NOR_LIB = ./abPOA/lib/libabpoa.a
-WFA_GDB_LIB   = ./WFA2-lib/lib/libwfa_gdb.a
 WFA_NOR_LIB   = ./WFA2-lib/lib/libwfa.a
 
 # for gdb
 ifneq ($(gdb),)
 	OPT_FLAGS = -O0 -g
-	ABPOA_LIB = $(ABPOA_GDB_LIB)
-	WFA2_LIB  = $(WFA_GDB_LIB)
+	ABPOA_LIB = $(if $(filter x86_64,$(UNAME_M)),$(ABPOA_GDB_LIB),$(ABPOA_NOR_LIB))
+	WFA2_LIB  = $(WFA_NOR_LIB)
 else
 	OPT_FLAGS = -O3
 	ABPOA_LIB = $(ABPOA_NOR_LIB)
@@ -137,7 +141,10 @@ all: $(HTS_ALL) $(EDLIB) $(ABPOA_LIB) $(WFA2_LIB) $(BIN)
 $(HTS_ALL): $(HTSLIB)
 
 $(HTSLIB): $(HTSLIB_DIR)/configure.ac
-	cd $(HTSLIB_DIR); autoreconf -i; ./configure CC=${CC} CFLAGS="$(HTSLIB_CFLAGS)"; make CC=${CC} CFLAGS="$(HTSLIB_CFLAGS)"
+ifneq ($(shell command -v autoreconf),)
+	cd $(HTSLIB_DIR) && autoreconf -i && ./configure CC="$(CC)" CFLAGS="$(HTSLIB_CFLAGS)"
+endif
+	$(MAKE) -C $(HTSLIB_DIR) libhts.a CC="$(CC)" CFLAGS="$(HTSLIB_CFLAGS)"
 
 $(EDLIB): $(EDLIB_DIR)/src/edlib.cpp $(EDLIB_DIR)/include/edlib.h
 	$(CXX) $(CFLAGS) $(CXXFLAGS) -c $< $(INCLUDE) -o $@
@@ -145,7 +152,7 @@ $(EDLIB_ALL): $(EDLIB)
 
 # Avoid excessive alignment of abPOA's common symbols on macOS.
 ifeq ($(UNAME_S),Darwin)
-    ABPOA_CC = CC="$(CC) -fno-common"
+    ABPOA_CC = CC="$(CC) -fno-common $(if $(filter x86_64,$(UNAME_M)),-march=x86-64)"
 else ifeq ($(UNAME_S)-$(UNAME_M),Linux-x86_64)
     # Start from baseline x86-64 so abPOA's SSE builds don't inherit AVX2.
     ABPOA_CC = CC="$(CC) -march=x86-64"
@@ -159,13 +166,14 @@ $(ABPOA_NOR_LIB):
 $(ABPOA_ALL): $(ABPOA_LIB)
 
 $(WFA2_LIB):
-	cd $(WFA2_DIR); make setup lib_wfa CC_FLAGS="$(CC_FLAGS) -O3" 
+	$(MAKE) -C $(WFA2_DIR) setup
+	$(MAKE) -C $(WFA2_DIR) lib_wfa CC_FLAGS="$(CC_FLAGS) $(OPT_FLAGS)"
 $(WFA2_ALL): $(WFA2_LIB)
 
 
 $(BIN): $(OBJS) $(ABPOA_LIB) $(HTSLIB) $(WFA2_LIB)
 	if [ ! -d $(BIN_DIR) ]; then mkdir $(BIN_DIR); fi
-	$(CXX) $(BIN_LDFLAGS) $(OBJS) -o $@ $(LIB) $(PG_FLAG)
+	$(CXX) $(LDFLAGS) $(BIN_LDFLAGS) $(OBJS) -o $@ $(LIB) $(PG_FLAG)
 # 	$(CC) $(OBJS) -o $@ $(LIB) $(PG_FLAG)
 
 $(SRC_DIR)/align.o: $(SRC_DIR)/align.c $(SRC_DIR)/align.h $(SRC_DIR)/utils.h $(SRC_DIR)/bam_utils.h $(SRC_DIR)/seq.h
