@@ -4,6 +4,9 @@ TODO.md
 # Prerequisites
 *.d
 
+# documents
+docs/*
+
 # temp files
 *.cc
 

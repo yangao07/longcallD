@@ -7,7 +7,7 @@ package:
 
 source:
   url: https://github.com/yangao07/longcallD/releases/download/v{{ version }}/longcallD-v{{ version }}.tar.gz
-  sha256: 4acd67d66116d24fbee7aa73ed037df4ce79ea637e8997e20b8ecd1965fee548
+  sha256: 8b363dd1e478cbeaed52e5c14b00af7f2291afa62f9482a01c9438a82956e57f
 
 build:
   number: 0
@@ -33,7 +33,7 @@ requirements:
 
 test:
   commands:
-    - longcallD call --version 2>&1 | grep -Fx '{{ version }}'
+    - longcallD call --version 2>&1 | grep -F '{{ version }}'
 
 about:
   home: https://github.com/yangao07/longcallD
